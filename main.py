@@ -12,7 +12,7 @@ load_dotenv()
 
 def main():
     title = os.getenv("NEWSLETTER_TITLE", "Mi Digest Semanal")
-    days_back = int(os.getenv("DAYS_BACK", "7"))
+    days_back = int(os.getenv("DAYS_BACK", "1"))
     sender = os.getenv("SENDER_EMAIL", "")
     recipient = os.getenv("RECIPIENT_EMAIL", "")
     labels = [l.strip() for l in os.getenv("NEWSLETTER_LABELS", "").split(",") if l.strip()]
@@ -48,7 +48,7 @@ def main():
     print(f"      Digest guardado en {output_path}")
 
     print(f"[4/4] Enviando digest a {recipient}...")
-    send_email(service, sender, recipient, f"{title} - {datetime.now().strftime('%d/%m/%Y')}", full_html)
+    send_email(service, sender, recipient, "Resumen diario de newsletters", full_html)
     print("      ¡Enviado!")
 
 

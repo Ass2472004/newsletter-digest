@@ -2,6 +2,15 @@ import anthropic
 
 client = anthropic.Anthropic()
 
+SYSTEM_PROMPT = """Eres un asistente experto en filtrado y síntesis de información. Tu función es procesar correos de newsletters y producir briefings ejecutivos en español.
+
+Reglas estrictas de formato:
+- Escribe ÚNICAMENTE en párrafos narrativos fluidos. Cero bullet points, cero listas, cero numeraciones.
+- Usa solo etiquetas <p> y <strong> en el HTML de salida. Ninguna otra etiqueta.
+- Tono informativo, directo y eficiente. Como un briefing ejecutivo breve.
+- El texto completo debe poderse leer en menos de 2 minutos.
+- No incluyas introducciones sobre el proceso ni explicaciones metodológicas. Solo el contenido."""
+
 
 def summarize_newsletters(newsletters: list[dict], title: str) -> str:
     if not newsletters:
@@ -9,27 +18,36 @@ def summarize_newsletters(newsletters: list[dict], title: str) -> str:
 
     newsletter_text = ""
     for i, n in enumerate(newsletters, 1):
-        newsletter_text += f"\n\n--- Newsletter {i} ---\nDe: {n['from']}\nAsunto: {n['subject']}\nFecha: {n['date']}\nContenido:\n{n['body']}"
+        newsletter_text += f"\n\n--- Correo {i} ---\nDe: {n['from']}\nAsunto: {n['subject']}\nFecha: {n['date']}\nContenido:\n{n['body']}"
 
-    prompt = f"""Eres un editor de newsletters. A continuación tienes {len(newsletters)} newsletters que recibí esta semana.
+    prompt = f"""Tienes {len(newsletters)} correos recibidos hoy que pueden ser newsletters.
 
-Tu tarea es crear UN digest resumido en español con lo más importante de todas ellas. El digest debe:
-- Tener una introducción breve (2-3 líneas)
-- Organizar el contenido por temas o por newsletter según lo que tenga más sentido
-- Para cada newsletter: un título claro, 2-4 puntos clave en bullets, y una frase de contexto si es necesario
-- Terminar con una conclusión de 1-2 líneas con los temas más relevantes de la semana
-- Usar formato HTML semántico: usa <h2>, <h3>, <ul>, <li>, <p>, <strong> — sin CSS inline
-- Ser conciso pero sustancioso: que valga la pena leerlo
+PASO 1 — FILTRADO: Descarta por completo aquellos correos que sean exclusivamente promocionales (descuentos, ventas, publicidad), spam, o contenido repetitivo sin valor informativo. No los menciones en el resumen.
 
-Newsletters recibidas:
+PASO 2 — EXTRACCIÓN: De los correos con contenido relevante, extrae únicamente:
+- Información accionable
+- Noticias relevantes
+- Tendencias o insights útiles
+
+PASO 3 — SÍNTESIS: Genera un único texto en español con todo el contenido relevante. Si hay múltiples temas, agrúpalos de forma coherente dentro del mismo texto narrativo continuo. Cada grupo temático puede comenzar con el tema en <strong>, seguido del desarrollo en el mismo párrafo <p>.
+
+Si tras el filtrado no hay contenido relevante, devuelve únicamente: <p>No se encontró contenido informativo relevante en las newsletters de hoy.</p>
+
+Correos a procesar:
 {newsletter_text}
 
-Genera el HTML del cuerpo del digest (sin <html>, <head> ni <body>, solo el contenido interno)."""
+Genera el HTML (solo etiquetas <p> y <strong>, sin <html>, <head>, <body> ni otras etiquetas)."""
 
     response = client.messages.create(
         model="claude-sonnet-4-6",
-        max_tokens=4096,
-        system="Eres un editor de newsletters experto en síntesis y claridad.",
+        max_tokens=2048,
+        system=[
+            {
+                "type": "text",
+                "text": SYSTEM_PROMPT,
+                "cache_control": {"type": "ephemeral"},
+            }
+        ],
         messages=[{"role": "user", "content": prompt}],
     )
     return response.content[0].text
